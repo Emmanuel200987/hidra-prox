@@ -1,0 +1,14 @@
+HTTP reverse proxy con caché y rate limiting
+
+Usage: hidra-prox.exe [OPTIONS] --upstream <UPSTREAM>
+
+Options:
+      --listen-addr <LISTEN_ADDR>                    [default: 127.0.0.1]
+  -p, --listen-port <LISTEN_PORT>                    [default: 8080]
+      --upstream <UPSTREAM>                          
+      --cache-ttl-secs <CACHE_TTL_SECS>              [default: 60]
+      --rate-limit-max <RATE_LIMIT_MAX>              [default: 100]
+      --rate-limit-per-secs <RATE_LIMIT_PER_SECS>    [default: 60]
+      --request-timeout-secs <REQUEST_TIMEOUT_SECS>  [default: 30]
+  -h, --help                                         Print help
+  -V, --version                                      Print version
