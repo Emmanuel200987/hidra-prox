@@ -6,9 +6,8 @@ use axum::{
 use std::net::AddrParseError;
 use thiserror::Error;
 
-#[allow(dead_code)]
 #[derive(Debug, Error)]
-pub enum Error {
+pub enum AppError {
     #[error("config: {0}")]
     Config(String),
     #[error("cache: {0}")]
@@ -23,12 +22,18 @@ pub enum Error {
     Io(#[from] std::io::Error),
     #[error("addr: {0}")]
     Addr(#[from] AddrParseError),
+    #[error("toml de: {0}")]
+    TomlDe(#[from] toml::de::Error),
+    #[error("toml ser: {0}")]
+    TomlSer(#[from] toml::ser::Error),
+    #[error("parse: {0}")]
+    Parse(#[from] std::num::ParseIntError),
 }
 
-impl IntoResponse for Error {
+impl IntoResponse for AppError {
     fn into_response(self) -> Response {
         let (status, body) = match &self {
-            Error::Limiter(_) => (
+            AppError::Limiter(_) => (
                 StatusCode::TOO_MANY_REQUESTS,
                 self.to_string().into_bytes(),
             ),

@@ -13,7 +13,7 @@ use std::time::Duration;
 
 use crate::cache::Cache;
 use crate::config::Config;
-use crate::error::Error;
+use crate::error::AppError;
 use crate::limiter::Limiter;
 
 struct AppState {
@@ -23,7 +23,7 @@ struct AppState {
     client: reqwest::Client,
 }
 
-pub async fn run_server(config: Config) -> Result<(), Error> {
+pub async fn run_server(config: Config) -> Result<(), AppError> {
     let addr = config.socket_addr()?;
     let state = Arc::new(AppState {
         config: config.clone(),
@@ -32,20 +32,20 @@ pub async fn run_server(config: Config) -> Result<(), Error> {
         client: reqwest::Client::builder()
             .timeout(Duration::from_secs(config.request_timeout_secs))
             .build()
-            .map_err(|e| Error::Proxy(e.to_string()))?,
+            .map_err(|e| AppError::Proxy(e.to_string()))?,
     });
     let app = Router::new()
         .route("/*path", any(handler))
         .with_state(state);
     let listener = tokio::net::TcpListener::bind(&addr)
         .await
-        .map_err(|e| Error::Io(e))?;
+        .map_err(|e| AppError::Io(e))?;
     tracing::info!(address = %addr, "hidra-prox listening");
     let make_svc = app.into_make_service_with_connect_info::<SocketAddr>();
     axum::serve(listener, make_svc)
         .with_graceful_shutdown(shutdown_signal())
         .await
-        .map_err(|e| Error::Proxy(e.to_string()))?;
+        .map_err(|e| AppError::Proxy(e.to_string()))?;
     Ok(())
 }
 
@@ -57,12 +57,12 @@ async fn handler(
     State(state): State<Arc<AppState>>,
     ConnectInfo(addr): ConnectInfo<SocketAddr>,
     request: Request<Body>,
-) -> Result<Response, Error> {
+) -> Result<Response, AppError> {
     let (parts, body) = request.into_parts();
     let collected = body.collect().await;
     let bytes = match collected {
         Ok(aggregated) => aggregated.to_bytes(),
-        Err(_) => return Err(Error::Proxy("failed to read request body".to_string())),
+        Err(_) => return Err(AppError::Proxy("failed to read request body".to_string())),
     };
     let key = format!("{} {}", parts.method, parts.uri);
 
@@ -81,27 +81,27 @@ async fn handler(
     let upstream = format!("{}{}", state.config.upstream.trim_end_matches('/'), parts.uri);
     let _uri: Uri = upstream
         .parse()
-        .map_err(|e: http::uri::InvalidUri| Error::Proxy(e.to_string()))?;
+        .map_err(|e: http::uri::InvalidUri| AppError::Proxy(e.to_string()))?;
     let method = reqwest::Method::from_bytes(parts.method.as_str().as_bytes())
-        .map_err(|e| Error::Proxy(e.to_string()))?;
+        .map_err(|e| AppError::Proxy(e.to_string()))?;
     let mut builder = state.client.request(method, &upstream);
     for (name, value) in parts.headers.iter() {
         if name != header::HOST && name != header::CONTENT_LENGTH {
             let hname = reqwest::header::HeaderName::from_bytes(name.as_str().as_bytes())
-                .map_err(|e| Error::Proxy(e.to_string()))?;
+                .map_err(|e| AppError::Proxy(e.to_string()))?;
             let hvalue = reqwest::header::HeaderValue::from_bytes(value.as_bytes())
-                .map_err(|e| Error::Proxy(e.to_string()))?;
+                .map_err(|e| AppError::Proxy(e.to_string()))?;
             builder = builder.header(hname, hvalue);
         }
     }
     builder = builder.body(reqwest::Body::from(bytes.clone()));
-    let response = builder.send().await.map_err(|e| Error::Proxy(e.to_string()))?;
+    let response = builder.send().await.map_err(|e| AppError::Proxy(e.to_string()))?;
     let status = StatusCode::from_u16(response.status().as_u16())
         .unwrap_or(StatusCode::BAD_GATEWAY);
     let body_bytes = response
         .bytes()
         .await
-        .map_err(|e| Error::Proxy(e.to_string()))?;
+        .map_err(|e| AppError::Proxy(e.to_string()))?;
     state.cache.set(&key, body_bytes.to_vec()).await;
 
     let mut out = Response::new(Body::from(body_bytes));

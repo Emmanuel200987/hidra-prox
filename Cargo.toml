@@ -16,11 +16,8 @@ bytes = "1"
 http-body-util = "0.1"
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+toml = "0.8"
 
 [[bin]]
 name = "hidra-prox"
 path = "src/main.rs"
-
-[[bin]]
-name = "hidra-prox-upstream"
-path = "src/bin/upstream.rs"

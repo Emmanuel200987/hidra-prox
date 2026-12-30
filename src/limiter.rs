@@ -25,7 +25,7 @@ impl Limiter {
         }
     }
 
-    pub async fn check(&self, key: &str) -> Result<(), crate::error::Error> {
+    pub async fn check(&self, key: &str) -> Result<(), AppError> {
         let mut buckets = self.buckets.write().await;
         let now = Instant::now();
         let bucket = buckets
@@ -38,14 +38,14 @@ impl Limiter {
         bucket.last_refill = now;
         bucket.tokens = (bucket.tokens + elapsed * self.fill_rate).min(self.capacity);
         if bucket.tokens < 1.0 {
-            return Err(crate::error::Error::Limiter(
-                "rate limit exceeded".to_string(),
-            ));
+            return Err(AppError::Limiter("rate limit exceeded".to_string()));
         }
         bucket.tokens -= 1.0;
         Ok(())
     }
 }
+
+use crate::error::AppError;
 
 #[cfg(test)]
 mod tests {

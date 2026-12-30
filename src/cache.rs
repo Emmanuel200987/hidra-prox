@@ -15,7 +15,6 @@ pub struct Cache {
     ttl: Duration,
 }
 
-#[allow(dead_code)]
 impl Cache {
     pub fn new(ttl_secs: u64) -> Self {
         Self {
